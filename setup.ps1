@@ -3,7 +3,7 @@ $ErrorActionPreference='Stop'
 $ProgressPreference='SilentlyContinue'
 $homeDir=if($TestRoot){$TestRoot}elseif($env:CODEX_HOME){$env:CODEX_HOME}else{"$HOME\.codex"}
 $zip="$PSScriptRoot\skills.zip"
-if((Get-FileHash $zip).Hash -ne 'C64CA7C26DDC5CF5FC7E3FF99DBEF2373D265DCD68CC4C5EAEDBA8639C45EF3A'){throw '技能包校验失败'}
+if((Get-FileHash $zip).Hash -ne 'DE1AC2191D14FBFE014A83A97A04CEBF84BB4CFBAC8337E00B0D3F8E377E5515'){throw '技能包校验失败'}
 $root=Join-Path $homeDir skills
 New-Item -ItemType Directory -Force -Path $root | Out-Null
 $stage=Join-Path $homeDir ('stage-'+[guid]::NewGuid())
@@ -13,6 +13,13 @@ if($LASTEXITCODE -or @(Get-ChildItem "$stage\*\SKILL.md").Count -ne 29){throw '�
 $n=0
 foreach($d in Get-ChildItem $stage -Directory){
  $dest=Join-Path $root $d.Name
+ if($d.Name -eq 'dual-ai-research'){
+  $prev=Join-Path $dest 'scripts/review.py'
+  if((Test-Path $prev) -and (Get-FileHash $prev).Hash -eq '97CBE145CE26477C7D97E1388E109CBD52C40090C03EF7DA7AAD529A526668EF'){
+   Copy-Item (Join-Path $d.FullName 'scripts/review.py') $prev -Force
+   Write-Host '已更新旧版默认模型为 Carbon High'
+  }
+ }
  if(Test-Path $dest){Write-Host "保留已有目录 $dest";continue}
  Move-Item -LiteralPath $d.FullName -Destination $dest
  $n++
@@ -21,7 +28,7 @@ if(!(Get-ChildItem $stage -Force)){[IO.Directory]::Delete($stage)}
 else{Write-Host "冲突项的新版本保留在 $stage"}
 Write-Host "新增 $n 个目录。请重启 Codex，在插件页检查 Canva、Firecrawl、GitHub。"
 $review="$root\dual-ai-research\scripts\review.py"
-if((Get-Content $review -Raw) -notmatch 'gemini-4-neon-medium'){throw '已有协同脚本不是 Medium，请检查冲突项'}
+if((Get-Content $review -Raw) -notmatch 'gemini-4-carbon-high'){throw '已有协同脚本不是 Carbon High，请检查冲突项'}
 if($TestRoot){return}
 $py='python.exe'
 if(!(Get-Command $py -ErrorAction SilentlyContinue) -or (Get-Command $py).Source -like '*WindowsApps*'){
@@ -47,12 +54,12 @@ if(!(Test-Path $agy)){
 }
 & $agy --version
 $models=& $agy models
-if(!($models -match 'gemini-4-neon-medium')){
+if(!($models -match 'gemini-4-carbon-high')){
  & $agy login
  $models=& $agy models
 }
-if(!($models -match 'gemini-4-neon-medium')){throw '账号未返回 Neon Medium，请检查登录和套餐'}
-Write-Host '正在测试一次 Neon Medium'
+if(!($models -match 'gemini-4-carbon-high')){throw '账号未返回 Carbon High，请检查登录和套餐'}
+Write-Host '正在测试一次 Carbon High'
 & $py $review "$PSScriptRoot\test.txt"
 if($LASTEXITCODE){throw '联动测试未通过，请检查网络和账号额度'}
 Write-Host '已收到模型回复。正确答案为秩 1。'
